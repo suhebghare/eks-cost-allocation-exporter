@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# Everything site-specific lives here. Copy to config/services.yaml and edit.
+# ---------------------------------------------------------------------------
+
+region: ap-south-1
+# pricing_location: "Asia Pacific (Mumbai)"   # only needed for regions not in the built-in map
+
+namespaces: [default]
+metric_prefix: svccost
+shared_bucket: _shared_unallocated
+refresh_seconds: 3600
+metrics_port: 9109
+
+# --- How the cluster compute bill is modelled -----------------------------
+# mode: reserved  -> you pre-purchased capacity (RIs / Savings Plans) and pay a
+#                    flat monthly amount regardless of utilisation.
+compute_pool:
+  mode: reserved
+  node_count: 12
+  node_hourly_rate: 0.16965        # your effective per-node rate
+  control_plane_monthly: 73.0      # EKS control plane ($0.10/hr)
+  # Relative value of vCPU vs GiB, used to split the pool across the two
+  # dimensions. Defaults mirror OpenCost's base rates for a 16vCPU/32GiB node.
+  node_vcpu: 16
+  node_gib: 32
+  cpu_base_rate: 0.031611
+  ram_base_rate: 0.004237
+
+# --- Attribution maps -----------------------------------------------------
+# Map each managed resource to the workload that owns it. Anything not listed
+# lands in `shared_bucket` so totals still reconcile against the real bill.
+
+rds:
+  orders-db-prod: orders-api
+  catalog-db-prod: catalog-api
+  # A database owned by something outside the cluster - park it in the bucket
+  # rather than pretending a workload pays for it:
+  legacy-monolith-db: _shared_unallocated
+
+elasticache:
+  orders-cache-prod: orders-api
+  session-cache-prod: auth-api
+
+dynamodb:
+  cart_items: cart-service
+  cart_summaries: cart-service
+  user_sessions: auth-api
+
+# Per-request DynamoDB rates for your region (on-demand capacity mode).
+# Check the pricing page - these are examples for ap-south-1.
+dynamodb_rates:
+  read_request_unit: 0.0000001425
+  write_request_unit: 0.00000071
+  storage_gb_month: 0.285
+
+# Optional. Surfaces as a `criticality` label so you can answer
+# "what do we spend on tier-1 services?" without another data source.
+criticality:
+  orders-api: critical
+  catalog-api: critical
+  cart-service: high
+  auth-api: high

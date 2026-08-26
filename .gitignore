@@ -1,0 +1,12 @@
+config/services.yaml
+*.pyc
+__pycache__/
+.venv/
+venv/
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+*.tfvars
+!example.tfvars
+.env
